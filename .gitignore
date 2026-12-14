@@ -6,3 +6,5 @@ __pycache__/
 *.pt
 *.pth
 node_modules/
+artifacts/checkpoints/
+.vscode/

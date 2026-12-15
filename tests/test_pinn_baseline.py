@@ -92,8 +92,12 @@ def test_blade_samplers_and_surface_mesh() -> None:
     # Boundary and initial temperature sanity checks
     assert torch.all(batch["cooling_bc"]["T_star"] == 0.0)
     assert torch.all(batch["initial"]["t"] == 0.0)
-    assert torch.all(batch["outer_bc"]["T_star"] >= 0.55)
+    assert torch.all(batch["outer_bc"]["T_star"] >= 0.0)
     assert torch.all(batch["outer_bc"]["T_star"] <= 1.0)
+    assert np.allclose(
+        geom.outer_surface_temp_star(np.array([0.0, 0.5]), np.array([1.0, 0.5]), t=np.zeros(2)),
+        0.0,
+    )
 
     # Surface mesh topology check for Three.js export
     verts, faces = geom.generate_surface_mesh(n_chord=32, n_span=20)

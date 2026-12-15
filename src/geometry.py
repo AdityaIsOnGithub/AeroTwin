@@ -25,6 +25,8 @@ class BladeGeometryConfig:
     cool_r_u: float = 0.09
     cool_r_v: float = 0.042
 
+    # Smooth combustor ignition ramp time constant in normalized time t* (0.08 -> 0.8s in 10s window)
+    ignition_tau: float = 0.08
 
 class TurbineBladeGeometry:
     """Procedural 3D hollow turbine blade geometry, collocation sampler, and surface mesh builder."""
@@ -115,13 +117,19 @@ class TurbineBladeGeometry:
     # ------------------------------------------------------------------
     # Boundary temperature profile
     # ------------------------------------------------------------------
-    def outer_surface_temp_star(self, u: np.ndarray, z: np.ndarray) -> np.ndarray:
+    def outer_surface_temp_star(
+        self, u: np.ndarray, z: np.ndarray, t: np.ndarray | None = None
+    ) -> np.ndarray:
         """
-        Physically grounded normalized outer gas-surface temperature T* in [0.55, 1.0].
-        Peaks at the leading edge (u -> 0, stagnation point) and blade tip (z -> 1).
+        Physically grounded normalized outer gas-surface temperature T* in [0.0, 1.0].
+        Peaks at the leading edge (u -> 0) and blade tip (z -> 1), with a smooth combustor
+        ignition ramp (1 - exp(-t* / tau)) so t* = 0 matches the cold-start initial condition.
         """
-        t_star = 0.75 + 0.25 * np.exp(-3.5 * u) - 0.10 * (1.0 - z)
-        return np.clip(t_star, 0.55, 1.0)
+        steady_t_star = np.clip(0.75 + 0.25 * np.exp(-3.5 * u) - 0.10 * (1.0 - z), 0.55, 1.0)
+        if t is None:
+            return steady_t_star
+        ramp = 1.0 - np.exp(-np.maximum(t, 0.0) / self.cfg.ignition_tau)
+        return steady_t_star * ramp
 
     # ------------------------------------------------------------------
     # Collocation, Boundary & Initial Condition Samplers
@@ -177,7 +185,7 @@ class TurbineBladeGeometry:
         t = rng.random(n_points)
 
         x, y, z = self.local_to_global(u, v, z)
-        t_star = self.outer_surface_temp_star(u, z)
+        t_star = self.outer_surface_temp_star(u, z, t=t)
 
         return {
             "x": x[:, None].astype(np.float32),

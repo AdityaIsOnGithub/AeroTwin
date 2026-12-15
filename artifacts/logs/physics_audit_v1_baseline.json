@@ -1,0 +1,46 @@
+{
+  "tag": "v1_baseline",
+  "checkpoint": "artifacts\\checkpoints\\forward_pinn.pt",
+  "device": "cuda",
+  "unseen_samples": {
+    "interior": 10000,
+    "outer_bc": 2500,
+    "cooling_bc": 1500,
+    "initial": 2000
+  },
+  "pde_residual": {
+    "mse": 0.037776,
+    "rmse": 0.194361,
+    "mean_abs": 0.127033,
+    "median_abs": 0.09089,
+    "p95_abs": 0.354538
+  },
+  "boundary_accuracy": {
+    "outer_hot_gas": {
+      "mse_star": 0.109608,
+      "rmse_star": 0.331071,
+      "rmse_kelvin": 231.75,
+      "mae_kelvin": 156.35
+    },
+    "cooling_channel": {
+      "mse_star": 0.033343,
+      "rmse_star": 0.182601,
+      "rmse_kelvin": 127.82,
+      "mae_kelvin": 121.8
+    },
+    "initial_condition": {
+      "mse_star": 0.001502,
+      "rmse_star": 0.038755,
+      "rmse_kelvin": 27.13,
+      "mae_kelvin": 20.31
+    }
+  },
+  "physical_blade_stats": {
+    "temp_min_k": 571.7,
+    "temp_mean_k": 972.3,
+    "temp_max_k": 1430.3,
+    "grad_mean_k_per_m": 176323.2,
+    "grad_max_k_per_m": 507123.9,
+    "overheat_volume_pct": 31.19
+  }
+}

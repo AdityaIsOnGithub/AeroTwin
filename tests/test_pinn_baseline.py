@@ -172,3 +172,22 @@ def test_pinn_pde_backward_on_device_and_inverse_grad() -> None:
     assert torch.isfinite(out["pde_loss"])
     assert model.log_alpha_star.grad is not None
     assert torch.isfinite(model.log_alpha_star.grad).all()
+
+    def test_fourier_pinn_forward_and_pde_grad() -> None:
+        model = AeroTwinPINN(
+        in_dim=4,
+        hidden_layers=3,
+        hidden_units=64,
+        use_fourier=True,
+        fourier_features=32,
+    ).to(DEVICE)
+    x = torch.rand(64, 1, device=DEVICE)
+    y = torch.rand(64, 1, device=DEVICE) * 0.1
+    z = torch.rand(64, 1, device=DEVICE)
+    t = torch.rand(64, 1, device=DEVICE)
+    out = compute_heat_residual(model, x, y, z, t)
+    assert out["T_star"].shape == (64, 1)
+    assert torch.isfinite(out["pde_loss"])
+    out["pde_loss"].backward()
+    has_grad = any(p.grad is not None and torch.isfinite(p.grad).all() for p in model.parameters())
+    assert has_grad

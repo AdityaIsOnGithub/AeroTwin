@@ -63,7 +63,8 @@ def compute_total_loss(
 def train_forward_pinn(args: argparse.Namespace) -> None:
     set_seed(args.seed)
     device = "cuda" if torch.cuda.is_available() and not args.cpu else "cpu"
-    print(f"[AeroTwin] Training Forward 3D Heat PINN on device: {device}")
+    use_fourier = not args.no_fourier
+    print(f"[AeroTwin] Training Forward 3D Heat PINN on device: {device} | fourier={use_fourier}")
     print(
         f"[AeroTwin] Inconel 718 alpha_physical={DEFAULT_CONFIG.alpha_physical:.3e} m^2/s "
         f"| alpha*={DEFAULT_CONFIG.alpha_star:.4f}"
@@ -77,6 +78,10 @@ def train_forward_pinn(args: argparse.Namespace) -> None:
         "out_dim": 1,
         "learn_alpha": False,
         "initial_alpha_star": DEFAULT_CONFIG.alpha_star,
+        "use_fourier": use_fourier,
+        "fourier_features": args.fourier_features,
+        "fourier_sigma_low": args.fourier_sigma_low,
+        "fourier_sigma_high": args.fourier_sigma_high,
     }
     model = AeroTwinPINN(**model_kwargs).to(device)
 
@@ -99,9 +104,6 @@ def train_forward_pinn(args: argparse.Namespace) -> None:
     history: List[Dict[str, float]] = []
     start_time = time.perf_counter()
 
-    # ------------------------------------------------------------------
-    # Stage 1: Adam Warmup with Cosine LR Decay & Interior Resampling
-    # ------------------------------------------------------------------
     optimizer = torch.optim.Adam(model.parameters(), lr=args.lr)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
         optimizer, T_max=max(args.adam_epochs, 1), eta_min=args.lr * 0.05
@@ -109,7 +111,6 @@ def train_forward_pinn(args: argparse.Namespace) -> None:
 
     print(f"\n--- Stage 1: Adam ({args.adam_epochs} epochs) ---")
     for epoch in range(1, args.adam_epochs + 1):
-        # Periodically resample interior collocation points for uniform domain coverage
         if args.resample_every > 0 and epoch > 1 and (epoch - 1) % args.resample_every == 0:
             new_int = geom.sample_interior(args.n_interior, seed=args.seed + epoch)
             batch["interior"] = {
@@ -143,9 +144,6 @@ def train_forward_pinn(args: argparse.Namespace) -> None:
                 f"IC: {record['ic']:.5f} | {elapsed:.1f}s"
             )
 
-    # ------------------------------------------------------------------
-    # Stage 2: L-BFGS Second-Order Polish (Fixed High-Coverage Batch)
-    # ------------------------------------------------------------------
     if args.lbfgs_steps > 0:
         print(f"\n--- Stage 2: L-BFGS Polish (max {args.lbfgs_steps} iterations) ---")
         lbfgs_batch = geom.sample_training_batch(
@@ -195,9 +193,6 @@ def train_forward_pinn(args: argparse.Namespace) -> None:
     total_time = time.perf_counter() - start_time
     final_metrics = history[-1]
 
-    # ------------------------------------------------------------------
-    # Save Trained Checkpoint & Loss History
-    # ------------------------------------------------------------------
     ckpt_path = Path(args.checkpoint_out)
     log_path = Path(args.log_out)
     ckpt_path.parent.mkdir(parents=True, exist_ok=True)
@@ -222,6 +217,8 @@ def train_forward_pinn(args: argparse.Namespace) -> None:
                 "train_time_sec": round(total_time, 2),
                 "alpha_physical": DEFAULT_CONFIG.alpha_physical,
                 "alpha_star": DEFAULT_CONFIG.alpha_star,
+                "model_kwargs": model_kwargs,
+                "weights": weights,
                 "final_metrics": final_metrics,
                 "history": history,
             },
@@ -237,24 +234,28 @@ def train_forward_pinn(args: argparse.Namespace) -> None:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Train Forward 3D Heat Equation PINN for AeroTwin.")
-    parser.add_argument("--adam-epochs", type=int, default=1500)
-    parser.add_argument("--lbfgs-steps", type=int, default=300)
-    parser.add_argument("--lr", type=float, default=1e-3)
+    parser.add_argument("--adam-epochs", type=int, default=2500)
+    parser.add_argument("--lbfgs-steps", type=int, default=600)
+    parser.add_argument("--lr", type=float, default=1.5e-3)
     parser.add_argument("--resample-every", type=int, default=500)
-    parser.add_argument("--log-every", type=int, default=150)
+    parser.add_argument("--log-every", type=int, default=250)
 
-    parser.add_argument("--n-interior", type=int, default=8192)
-    parser.add_argument("--n-outer", type=int, default=2048)
-    parser.add_argument("--n-cooling", type=int, default=1536)
-    parser.add_argument("--n-ic", type=int, default=2048)
+    parser.add_argument("--n-interior", type=int, default=10000)
+    parser.add_argument("--n-outer", type=int, default=3000)
+    parser.add_argument("--n-cooling", type=int, default=2500)
+    parser.add_argument("--n-ic", type=int, default=2500)
 
     parser.add_argument("--hidden-layers", type=int, default=5)
-    parser.add_argument("--hidden-units", type=int, default=64)
+    parser.add_argument("--hidden-units", type=int, default=128)
+    parser.add_argument("--no-fourier", action="store_true")
+    parser.add_argument("--fourier-features", type=int, default=64)
+    parser.add_argument("--fourier-sigma-low", type=float, default=1.5)
+    parser.add_argument("--fourier-sigma-high", type=float, default=6.0)
 
     parser.add_argument("--w-pde", type=float, default=1.0)
-    parser.add_argument("--w-outer", type=float, default=10.0)
-    parser.add_argument("--w-cooling", type=float, default=10.0)
-    parser.add_argument("--w-ic", type=float, default=10.0)
+    parser.add_argument("--w-outer", type=float, default=40.0)
+    parser.add_argument("--w-cooling", type=float, default=40.0)
+    parser.add_argument("--w-ic", type=float, default=25.0)
 
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--cpu", action="store_true")

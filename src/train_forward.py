@@ -234,11 +234,11 @@ def train_forward_pinn(args: argparse.Namespace) -> None:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Train Forward 3D Heat Equation PINN for AeroTwin.")
-    parser.add_argument("--adam-epochs", type=int, default=2500)
-    parser.add_argument("--lbfgs-steps", type=int, default=600)
+    parser.add_argument("--adam-epochs", type=int, default=1800)
+    parser.add_argument("--lbfgs-steps", type=int, default=400)
     parser.add_argument("--lr", type=float, default=1.5e-3)
-    parser.add_argument("--resample-every", type=int, default=500)
-    parser.add_argument("--log-every", type=int, default=250)
+    parser.add_argument("--resample-every", type=int, default=450)
+    parser.add_argument("--log-every", type=int, default=300)
 
     parser.add_argument("--n-interior", type=int, default=10000)
     parser.add_argument("--n-outer", type=int, default=3000)
@@ -249,13 +249,13 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--hidden-units", type=int, default=128)
     parser.add_argument("--no-fourier", action="store_true")
     parser.add_argument("--fourier-features", type=int, default=64)
-    parser.add_argument("--fourier-sigma-low", type=float, default=1.5)
-    parser.add_argument("--fourier-sigma-high", type=float, default=6.0)
+    parser.add_argument("--fourier-sigma-low", type=float, default=1.0)
+    parser.add_argument("--fourier-sigma-high", type=float, default=2.5)
 
-    parser.add_argument("--w-pde", type=float, default=1.0)
-    parser.add_argument("--w-outer", type=float, default=40.0)
-    parser.add_argument("--w-cooling", type=float, default=40.0)
-    parser.add_argument("--w-ic", type=float, default=25.0)
+    parser.add_argument("--w-pde", type=float, default=5.0)
+    parser.add_argument("--w-outer", type=float, default=20.0)
+    parser.add_argument("--w-cooling", type=float, default=20.0)
+    parser.add_argument("--w-ic", type=float, default=15.0)
 
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--cpu", action="store_true")

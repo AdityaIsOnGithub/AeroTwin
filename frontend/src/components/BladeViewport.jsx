@@ -1,13 +1,16 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { buildVertexColors } from "../utils/colormap";
+import { buildFieldVertexColors } from "../utils/colormap";
 
 const DEFAULT_CAMERA_POS = [1.45, 0.55, 1.45];
 
 export default function BladeViewport({
   meshData,
   frameData,
+  globalRanges,
+  inspectMode,
+  highlightOverheat,
   wireframe,
   resetSignal,
 }) {
@@ -136,12 +139,16 @@ export default function BladeViewport({
     const geometry = geometryRef.current;
     if (!geometry || !meshData || !frameData) return;
 
-    const minK = meshData.physics.t_cool_k;
-    const maxK = meshData.physics.t_gas_k;
-    const colors = buildVertexColors(frameData.temp_k, minK, maxK);
+    const colors = buildFieldVertexColors(
+      inspectMode,
+      frameData,
+      meshData,
+      globalRanges,
+      highlightOverheat
+    );
     geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
     geometry.attributes.color.needsUpdate = true;
-  }, [meshData, frameData]);
+  }, [meshData, frameData, globalRanges, inspectMode, highlightOverheat]);
 
   useEffect(() => {
     if (materialRef.current) {

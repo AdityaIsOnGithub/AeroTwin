@@ -117,3 +117,17 @@ export function buildFieldVertexColors(
   }
   return colors;
 }
+
+export function computePercentile(frames, fieldKey, percentile = 0.95) {
+  const pooled = [];
+  for (let f = 0; f < frames.length; f += 1) {
+    const arr = frames[f][fieldKey];
+    for (let i = 0; i < arr.length; i += 2) {
+      pooled.push(arr[i]);
+    }
+  }
+  if (pooled.length === 0) return 1;
+  pooled.sort((a, b) => a - b);
+  const idx = Math.min(pooled.length - 1, Math.floor(pooled.length * percentile));
+  return Math.max(pooled[idx], 1e-4);
+}

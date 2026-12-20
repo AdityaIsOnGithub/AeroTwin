@@ -9,15 +9,15 @@ function formatScaleTicks(mode, meshData, globalRanges) {
   if (mode === "temperature") {
     return [
       `${Math.round(minVal)} K`,
-      `${meshData.physics.overheat_threshold_k} K limit`,
+      `${meshData.physics.overheat_threshold_k.toLocaleString()} K limit`,
       `${Math.round(maxVal)} K`,
     ];
   }
   if (mode === "gradient") {
     return [
       "0 K/m",
-      `${Math.round(maxVal / 2000)}k K/m`,
-      `${Math.round(maxVal / 1000)}k K/m`,
+      `${Math.round(maxVal / 2000).toLocaleString()}k`,
+      `${Math.round(maxVal / 1000).toLocaleString()}k K/m`,
     ];
   }
   return ["0.00", (maxVal / 2).toFixed(2), maxVal.toFixed(2)];
@@ -84,8 +84,9 @@ export default function App() {
     setIsPlaying((p) => !p);
   };
 
-  const overheatActive =
-    currentFrame && currentFrame.stats.overheat_pct > 0;
+  const overheatActive = Boolean(
+    currentFrame && currentFrame.stats.overheat_pct > 0
+  );
 
   return (
     <div className="workbench">
@@ -242,10 +243,10 @@ export default function App() {
           Drag to orbit · Scroll to zoom · Right-drag to pan
         </div>
 
-        {overheatActive && (
+        {overheatActive && meshData && (
           <div className="overheat-banner">
             Overheat alert: {currentFrame.stats.overheat_pct.toFixed(1)}% of blade
-            skin exceeds {meshData.physics.overheat_threshold_k} K
+            skin exceeds {meshData.physics.overheat_threshold_k.toLocaleString()} K
           </div>
         )}
 
@@ -262,8 +263,8 @@ export default function App() {
                   inspectMode,
                   meshData,
                   framesData.global_ranges
-                ).map((tick) => (
-                  <span key={tick}>{tick}</span>
+                ).map((tick, idx) => (
+                  <span key={`${inspectMode}-${idx}`}>{tick}</span>
                 ))}
               </div>
             </div>

@@ -761,7 +761,17 @@ body,
     align-items: stretch;
   }
 
-  @container (max-width: 740px) {
+  @container (max-width: 840px) {
+  .overheat-banner {
+    top: 56px;
+    left: 16px;
+    right: auto;
+  }
+
+  .sensor-hover-chip {
+    top: 100px;
+  }
+
   .stage-bottom-bar {
     flex-direction: column;
     align-items: stretch;
@@ -775,9 +785,26 @@ body,
   }
 }
 
-  .colorbar-card,
-  .timeline-card {
-    width: 100%;
-    max-width: none;
+@media (max-width: 1360px) {
+  .workbench.has-drawer {
+    grid-template-columns: 300px 1fr 380px;
   }
+}
+
+@media (max-width: 1040px) {
+  .workbench.has-drawer {
+    grid-template-columns: 300px 1fr;
+  }
+
+  .inverse-drawer {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(400px, 100vw);
+    z-index: 20;
+    border-left: 1px solid var(--border-strong);
+    background: var(--surface);
+  }
+}
 }

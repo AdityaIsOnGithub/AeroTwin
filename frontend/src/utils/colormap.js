@@ -67,6 +67,10 @@ function sampleRamp(stops, value, minVal, maxVal) {
   return [last[1], last[2], last[3]];
 }
 
+export function getTemperatureRgb(tempK, minK, maxK) {
+  return sampleRamp(RAMPS.temperature, tempK, minK, maxK);
+}
+
 export function getModeBounds(mode, meshData, globalRanges) {
   if (mode === "temperature") {
     return [meshData.physics.t_cool_k, meshData.physics.t_gas_k];

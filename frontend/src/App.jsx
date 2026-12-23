@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import BladeViewport from "./components/BladeViewport";
+import InverseDrawer from "./components/InverseDrawer";
 import { INSPECT_MODES, getModeBounds } from "./utils/colormap";
+import { getSensorReadout } from "./utils/sensors";
 
 const SPEED_OPTIONS = [0.5, 1, 2];
 
@@ -23,13 +25,28 @@ function formatScaleTicks(mode, meshData, globalRanges) {
   return ["0.00", (maxVal / 2).toFixed(2), maxVal.toFixed(2)];
 }
 
+async function fetchOptionalJson(url) {
+  const res = await fetch(url);
+  if (!res.ok) return null;
+  return res.json();
+}
+
 export default function App() {
   const [meshData, setMeshData] = useState(null);
   const [framesData, setFramesData] = useState(null);
+  const [sensorData, setSensorData] = useState(null);
+  const [inverseLowLog, setInverseLowLog] = useState(null);
+  const [inverseHighLog, setInverseHighLog] = useState(null);
+  const [noiseSweep, setNoiseSweep] = useState(null);
   const [error, setError] = useState("");
   const [inspectMode, setInspectMode] = useState("temperature");
   const [highlightOverheat, setHighlightOverheat] = useState(false);
   const [wireframe, setWireframe] = useState(false);
+  const [showSensors, setShowSensors] = useState(false);
+  const [shellTranslucent, setShellTranslucent] = useState(true);
+  const [selectedSensorId, setSelectedSensorId] = useState(null);
+  const [hoveredSensorId, setHoveredSensorId] = useState(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [resetSignal, setResetSignal] = useState(0);
   const [frameIndex, setFrameIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -57,6 +74,30 @@ export default function App() {
         if (active) setError(err.message);
       });
 
+    Promise.allSettled([
+      fetchOptionalJson("/data/inverse_sensors.json"),
+      fetchOptionalJson("/data/inverse_discovery.json"),
+      fetchOptionalJson("/data/inverse_discovery_high_init.json"),
+      fetchOptionalJson("/data/inverse_noise_sweep.json"),
+    ]).then(([sensorsRes, lowRes, highRes, sweepRes]) => {
+      if (!active) return;
+      if (sensorsRes.status === "fulfilled" && sensorsRes.value) {
+        setSensorData(sensorsRes.value);
+        if (sensorsRes.value.sensors?.length > 0) {
+          setSelectedSensorId(sensorsRes.value.sensors[0].id);
+        }
+      }
+      if (lowRes.status === "fulfilled" && lowRes.value) {
+        setInverseLowLog(lowRes.value);
+      }
+      if (highRes.status === "fulfilled" && highRes.value) {
+        setInverseHighLog(highRes.value);
+      }
+      if (sweepRes.status === "fulfilled" && sweepRes.value) {
+        setNoiseSweep(sweepRes.value);
+      }
+    });
+
     return () => {
       active = false;
     };
@@ -74,8 +115,31 @@ export default function App() {
   }, [isPlaying, speed, totalFrames]);
 
   const currentFrame = framesData ? framesData.frames[frameIndex] : null;
+  const activeTimeSec = currentFrame ? currentFrame.time_sec : 0;
   const activeModeMeta =
     INSPECT_MODES.find((m) => m.id === inspectMode) || INSPECT_MODES[0];
+
+  const selectedSensor = useMemo(() => {
+    if (!sensorData?.sensors?.length || !selectedSensorId) return null;
+    return sensorData.sensors.find((s) => s.id === selectedSensorId) || null;
+  }, [sensorData, selectedSensorId]);
+
+  const hoveredSensor = useMemo(() => {
+    if (!sensorData?.sensors?.length || !hoveredSensorId) return null;
+    return sensorData.sensors.find((s) => s.id === hoveredSensorId) || null;
+  }, [sensorData, hoveredSensorId]);
+
+  const selectedReadout = useMemo(
+    () =>
+      getSensorReadout(selectedSensor, sensorData?.time_steps_sec, activeTimeSec),
+    [selectedSensor, sensorData, activeTimeSec]
+  );
+
+  const hoveredReadout = useMemo(
+    () =>
+      getSensorReadout(hoveredSensor, sensorData?.time_steps_sec, activeTimeSec),
+    [hoveredSensor, sensorData, activeTimeSec]
+  );
 
   const handlePlayToggle = () => {
     if (!isPlaying && frameIndex === totalFrames - 1) {
@@ -84,12 +148,19 @@ export default function App() {
     setIsPlaying((p) => !p);
   };
 
+  const handleSelectSensor = (sensorId) => {
+    setSelectedSensorId(sensorId);
+    setDrawerOpen(true);
+  };
+
   const overheatActive = Boolean(
     currentFrame && currentFrame.stats.overheat_pct > 0
   );
 
+  const inverseAvailable = Boolean(sensorData || inverseLowLog);
+
   return (
-    <div className="workbench">
+    <div className={`workbench ${drawerOpen ? "has-drawer" : ""}`}>
       <aside className="sidebar">
         <header className="brand-block">
           <div className="brand-row">
@@ -141,11 +212,67 @@ export default function App() {
           </label>
         </section>
 
+        {sensorData && (
+          <section className="panel">
+            <div className="panel-head">
+              <h2>Virtual thermocouples</h2>
+              <span className="mono-tag">
+                {sensorData.metadata.n_sensors} pins
+              </span>
+            </div>
+            <label className="check-row check-row-top">
+              <input
+                type="checkbox"
+                checked={showSensors}
+                onChange={(e) => setShowSensors(e.target.checked)}
+              />
+              <span>
+                Show embedded sensors (±{sensorData.metadata.noise_std_k} K)
+              </span>
+            </label>
+            <label
+              className={`check-row ${!showSensors ? "is-disabled" : ""}`}
+            >
+              <input
+                type="checkbox"
+                checked={shellTranslucent}
+                disabled={!showSensors}
+                onChange={(e) => setShellTranslucent(e.target.checked)}
+              />
+              <span>Translucent blade shell</span>
+            </label>
+            {showSensors && selectedSensor && selectedReadout && (
+              <dl className="metric-list sensor-mini-list">
+                <div className="metric-row">
+                  <dt>Selected probe</dt>
+                  <dd className="accent-value">{selectedSensor.id}</dd>
+                </div>
+                <div className="metric-row">
+                  <dt>Noisy / clean</dt>
+                  <dd>
+                    {selectedReadout.noisyK.toFixed(1)} /{" "}
+                    {selectedReadout.cleanK.toFixed(1)} K
+                  </dd>
+                </div>
+                <div className="metric-row">
+                  <dt>Chord / span</dt>
+                  <dd>
+                    {(selectedSensor.u_chord * 100).toFixed(0)}% /{" "}
+                    {(selectedSensor.z * 100).toFixed(0)}%
+                  </dd>
+                </div>
+              </dl>
+            )}
+          </section>
+        )}
+
         {currentFrame && (
           <section className="panel">
             <div className="panel-head">
               <h2>Frame telemetry</h2>
-              <span className="mono-tag">t = {currentFrame.time_sec.toFixed(1)} s</span>
+              <span className="mono-tag">
+                t = {currentFrame.time_sec.toFixed(1)} s
+              </span>
             </div>
             <dl className="metric-list">
               <div className="metric-row">
@@ -171,7 +298,10 @@ export default function App() {
               <div className="metric-row">
                 <dt>Max thermal gradient</dt>
                 <dd>
-                  {Math.round(currentFrame.stats.grad_max_k_per_m).toLocaleString()} K/m
+                  {Math.round(
+                    currentFrame.stats.grad_max_k_per_m
+                  ).toLocaleString()}{" "}
+                  K/m
                 </dd>
               </div>
               <div className="metric-row">
@@ -200,27 +330,40 @@ export default function App() {
               </div>
               <div className="metric-row">
                 <dt>Diffusivity (α)</dt>
-                <dd>{meshData.physics.alpha_physical_m2_s.toExponential(2)} m²/s</dd>
+                <dd>
+                  {meshData.physics.alpha_physical_m2_s.toExponential(2)} m²/s
+                </dd>
               </div>
             </dl>
           </section>
         )}
 
-        <div className="action-bar">
-          <button
-            type="button"
-            className="btn-secondary"
-            onClick={() => setResetSignal((n) => n + 1)}
-          >
-            Reset camera
-          </button>
-          <button
-            type="button"
-            className={`btn-secondary ${wireframe ? "is-active" : ""}`}
-            onClick={() => setWireframe((w) => !w)}
-          >
-            Wireframe: {wireframe ? "On" : "Off"}
-          </button>
+        <div className="action-stack">
+          {inverseAvailable && (
+            <button
+              type="button"
+              className={`btn-secondary btn-full ${drawerOpen ? "is-active" : ""}`}
+              onClick={() => setDrawerOpen((o) => !o)}
+            >
+              {drawerOpen ? "Hide inverse analytics" : "Inverse analytics"}
+            </button>
+          )}
+          <div className="action-bar">
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => setResetSignal((n) => n + 1)}
+            >
+              Reset camera
+            </button>
+            <button
+              type="button"
+              className={`btn-secondary ${wireframe ? "is-active" : ""}`}
+              onClick={() => setWireframe((w) => !w)}
+            >
+              Wireframe: {wireframe ? "On" : "Off"}
+            </button>
+          </div>
         </div>
       </aside>
 
@@ -236,17 +379,33 @@ export default function App() {
             highlightOverheat={highlightOverheat}
             wireframe={wireframe}
             resetSignal={resetSignal}
+            sensorData={sensorData}
+            showSensors={showSensors}
+            shellTranslucent={shellTranslucent}
+            selectedSensorId={selectedSensorId}
+            hoveredSensorId={hoveredSensorId}
+            onSelectSensor={handleSelectSensor}
+            onHoverSensor={setHoveredSensorId}
           />
         )}
 
         <div className="viewport-hint">
           Drag to orbit · Scroll to zoom · Right-drag to pan
+          {showSensors ? " · Click probe to inspect" : ""}
         </div>
+
+        {showSensors && hoveredSensor && hoveredReadout && (
+          <div className="sensor-hover-chip">
+            <span className="mono-inline">{hoveredSensor.id}</span>
+            <span>{hoveredReadout.noisyK.toFixed(1)} K</span>
+          </div>
+        )}
 
         {overheatActive && meshData && (
           <div className="overheat-banner">
-            Overheat alert: {currentFrame.stats.overheat_pct.toFixed(1)}% of blade
-            skin exceeds {meshData.physics.overheat_threshold_k.toLocaleString()} K
+            Overheat alert: {currentFrame.stats.overheat_pct.toFixed(1)}% of
+            blade skin exceeds{" "}
+            {meshData.physics.overheat_threshold_k.toLocaleString()} K
           </div>
         )}
 
@@ -318,6 +477,17 @@ export default function App() {
           )}
         </div>
       </main>
+
+      <InverseDrawer
+        isOpen={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        lowLog={inverseLowLog}
+        highLog={inverseHighLog}
+        sweepData={noiseSweep}
+        sensorData={sensorData}
+        selectedSensor={selectedSensor}
+        activeTimeSec={activeTimeSec}
+      />
     </div>
   );
 }

@@ -1,0 +1,176 @@
+{
+  "device": "cuda",
+  "grid_shape": [
+    96,
+    64,
+    48
+  ],
+  "total_voxels": 294912,
+  "solid_voxels": 34990,
+  "cooling_voxels": 3755,
+  "spacing": {
+    "dx": 0.010526,
+    "dy": 0.011111,
+    "dz": 0.021277
+  },
+  "dt_star": 6.869547296833139e-05,
+  "n_steps": 14557,
+  "cfl_number": 0.85,
+  "solve_time_sec": 8.419,
+  "final_frame": {
+    "time_sec": 10.0,
+    "temp_mean_k": 1098.19,
+    "temp_max_k": 1342.29,
+    "temp_min_k": 650.0,
+    "overheat_pct": 66.64
+  },
+  "frames": [
+    {
+      "time_sec": 0.0,
+      "temp_mean_k": 650.0,
+      "temp_max_k": 650.0,
+      "temp_min_k": 650.0,
+      "overheat_pct": 0.0
+    },
+    {
+      "time_sec": 0.5,
+      "temp_mean_k": 848.28,
+      "temp_max_k": 969.7,
+      "temp_min_k": 650.0,
+      "overheat_pct": 0.0
+    },
+    {
+      "time_sec": 1.0,
+      "temp_mean_k": 964.44,
+      "temp_max_k": 1142.88,
+      "temp_min_k": 650.0,
+      "overheat_pct": 2.53
+    },
+    {
+      "time_sec": 1.5,
+      "temp_mean_k": 1026.61,
+      "temp_max_k": 1235.57,
+      "temp_min_k": 650.0,
+      "overheat_pct": 16.77
+    },
+    {
+      "time_sec": 2.0,
+      "temp_mean_k": 1059.85,
+      "temp_max_k": 1285.12,
+      "temp_min_k": 650.0,
+      "overheat_pct": 42.07
+    },
+    {
+      "time_sec": 2.5,
+      "temp_mean_k": 1077.67,
+      "temp_max_k": 1311.69,
+      "temp_min_k": 650.0,
+      "overheat_pct": 58.77
+    },
+    {
+      "time_sec": 3.0,
+      "temp_mean_k": 1087.21,
+      "temp_max_k": 1325.92,
+      "temp_min_k": 650.0,
+      "overheat_pct": 63.68
+    },
+    {
+      "time_sec": 3.5,
+      "temp_mean_k": 1092.31,
+      "temp_max_k": 1333.53,
+      "temp_min_k": 650.0,
+      "overheat_pct": 65.22
+    },
+    {
+      "time_sec": 4.0,
+      "temp_mean_k": 1095.05,
+      "temp_max_k": 1337.6,
+      "temp_min_k": 650.0,
+      "overheat_pct": 65.89
+    },
+    {
+      "time_sec": 4.5,
+      "temp_mean_k": 1096.51,
+      "temp_max_k": 1339.78,
+      "temp_min_k": 650.0,
+      "overheat_pct": 66.23
+    },
+    {
+      "time_sec": 5.0,
+      "temp_mean_k": 1097.29,
+      "temp_max_k": 1340.94,
+      "temp_min_k": 650.0,
+      "overheat_pct": 66.43
+    },
+    {
+      "time_sec": 5.5,
+      "temp_mean_k": 1097.71,
+      "temp_max_k": 1341.57,
+      "temp_min_k": 650.0,
+      "overheat_pct": 66.52
+    },
+    {
+      "time_sec": 6.0,
+      "temp_mean_k": 1097.93,
+      "temp_max_k": 1341.9,
+      "temp_min_k": 650.0,
+      "overheat_pct": 66.57
+    },
+    {
+      "time_sec": 6.5,
+      "temp_mean_k": 1098.05,
+      "temp_max_k": 1342.08,
+      "temp_min_k": 650.0,
+      "overheat_pct": 66.6
+    },
+    {
+      "time_sec": 7.0,
+      "temp_mean_k": 1098.12,
+      "temp_max_k": 1342.18,
+      "temp_min_k": 650.0,
+      "overheat_pct": 66.62
+    },
+    {
+      "time_sec": 7.5,
+      "temp_mean_k": 1098.15,
+      "temp_max_k": 1342.23,
+      "temp_min_k": 650.0,
+      "overheat_pct": 66.63
+    },
+    {
+      "time_sec": 8.0,
+      "temp_mean_k": 1098.17,
+      "temp_max_k": 1342.26,
+      "temp_min_k": 650.0,
+      "overheat_pct": 66.64
+    },
+    {
+      "time_sec": 8.5,
+      "temp_mean_k": 1098.18,
+      "temp_max_k": 1342.27,
+      "temp_min_k": 650.0,
+      "overheat_pct": 66.64
+    },
+    {
+      "time_sec": 9.0,
+      "temp_mean_k": 1098.19,
+      "temp_max_k": 1342.28,
+      "temp_min_k": 650.0,
+      "overheat_pct": 66.64
+    },
+    {
+      "time_sec": 9.5,
+      "temp_mean_k": 1098.19,
+      "temp_max_k": 1342.28,
+      "temp_min_k": 650.0,
+      "overheat_pct": 66.64
+    },
+    {
+      "time_sec": 10.0,
+      "temp_mean_k": 1098.19,
+      "temp_max_k": 1342.29,
+      "temp_min_k": 650.0,
+      "overheat_pct": 66.64
+    }
+  ]
+}

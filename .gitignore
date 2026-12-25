@@ -10,3 +10,4 @@ artifacts/checkpoints/
 .vscode/
 frontend/node_modules/
 frontend/dist/
+artifacts/exports/*.npz

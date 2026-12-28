@@ -7,7 +7,7 @@ import torch.nn as nn
 from src.config import DEFAULT_CONFIG, Inconel718Config
 from src.geometry import TurbineBladeGeometry
 from src.model import AeroTwinPINN
-from src.pde_heat import compute_heat_residual
+from src.pde_heat import compute_heat_residual, compute_span_neumann_loss
 
 
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
@@ -173,8 +173,9 @@ def test_pinn_pde_backward_on_device_and_inverse_grad() -> None:
     assert model.log_alpha_star.grad is not None
     assert torch.isfinite(model.log_alpha_star.grad).all()
 
-    def test_fourier_pinn_forward_and_pde_grad() -> None:
-        model = AeroTwinPINN(
+
+def test_fourier_pinn_forward_and_pde_grad() -> None:
+    model = AeroTwinPINN(
         in_dim=4,
         hidden_layers=3,
         hidden_units=64,
@@ -191,3 +192,38 @@ def test_pinn_pde_backward_on_device_and_inverse_grad() -> None:
     out["pde_loss"].backward()
     has_grad = any(p.grad is not None and torch.isfinite(p.grad).all() for p in model.parameters())
     assert has_grad
+
+
+def test_v4_bounded_hard_ic_and_span_neumann() -> None:
+    geom = TurbineBladeGeometry()
+    nb = geom.sample_span_neumann(64, seed=19)
+    assert bool(np.all(geom.is_inside_solid(nb["x"].ravel(), nb["y"].ravel(), nb["z"].ravel())))
+    assert set(np.unique(nb["z"])).issubset({0.0, 1.0})
+
+    model = AeroTwinPINN(
+        in_dim=4,
+        hidden_layers=3,
+        hidden_units=32,
+        use_fourier=True,
+        fourier_features=32,
+        y_scale=3.5,
+        hard_ic_tau=0.08,
+        bound_output=True,
+    ).to(DEVICE)
+
+    x = torch.tensor(nb["x"], device=DEVICE)
+    y = torch.tensor(nb["y"], device=DEVICE)
+    z = torch.tensor(nb["z"], device=DEVICE)
+    t_zero = torch.zeros_like(x)
+    t_pos = torch.tensor(nb["t"], device=DEVICE)
+
+    with torch.no_grad():
+        pred_zero = model(torch.cat([x, y, z, t_zero], dim=1))
+        pred_pos = model(torch.cat([x, y, z, t_pos], dim=1))
+    assert torch.allclose(pred_zero, torch.zeros_like(pred_zero), atol=1e-7)
+    assert float(pred_pos.min().item()) >= 0.0
+    assert float(pred_pos.max().item()) <= 1.0
+
+    neu_loss = compute_span_neumann_loss(model, x, y, z, t_pos)
+    assert torch.isfinite(neu_loss)
+    neu_loss.backward()

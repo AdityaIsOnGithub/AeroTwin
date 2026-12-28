@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+﻿from dataclasses import dataclass
 from typing import Dict, Tuple
 
 import numpy as np
@@ -172,12 +172,18 @@ class TurbineBladeGeometry:
         }
 
     def sample_outer_surface(self, n_points: int, seed: int = 101) -> Dict[str, np.ndarray]:
-        """Sample Dirichlet hot-gas boundary points on the outer blade skin."""
         rng = np.random.default_rng(seed)
-        # Cosine-weighted chord sampling gives denser coverage near the hot leading edge
-        s = rng.random(n_points)
-        u = 0.5 * (1.0 - np.cos(np.pi * s))
-        u = np.clip(u, 1e-4, 1.0 - 1e-4)
+        n_uniform = n_points // 2
+        n_cosine = (n_points * 3) // 10
+        n_cool_band = n_points - n_uniform - n_cosine
+
+        u_uniform = rng.uniform(1e-4, 1.0 - 1e-4, size=n_uniform)
+        s_cos = rng.random(n_cosine)
+        u_cosine = np.clip(0.5 * (1.0 - np.cos(np.pi * s_cos)), 1e-4, 1.0 - 1e-4)
+        u_cool = rng.uniform(0.18, 0.46, size=n_cool_band)
+
+        u = np.concatenate([u_uniform, u_cosine, u_cool])
+        rng.shuffle(u)
 
         sign = rng.choice([-1.0, 1.0], size=n_points)
         v = self.camber_line(u) + sign * self.half_thickness(u)
@@ -196,7 +202,6 @@ class TurbineBladeGeometry:
         }
 
     def sample_cooling_channel(self, n_points: int, seed: int = 202) -> Dict[str, np.ndarray]:
-        """Sample Dirichlet boundary points on the internal 650 K cooling passage (T* = 0)."""
         rng = np.random.default_rng(seed)
         phi = rng.uniform(0.0, 2.0 * np.pi, size=n_points)
         u = self.cfg.cool_u_center + self.cfg.cool_r_u * np.cos(phi)
@@ -218,11 +223,35 @@ class TurbineBladeGeometry:
     def sample_initial_condition(
         self, n_points: int, seed: int = 303, initial_t_star: float = 0.0
     ) -> Dict[str, np.ndarray]:
-        """Sample solid-wall blade points at t* = 0 (cold start at T_cool = 650 K)."""
         pts = self.sample_interior(n_points=n_points, seed=seed, use_lhs=True)
         pts["t"] = np.zeros_like(pts["t"], dtype=np.float32)
         pts["T_star"] = np.full_like(pts["t"], fill_value=initial_t_star, dtype=np.float32)
         return pts
+
+    def sample_span_neumann(self, n_points: int, seed: int = 404) -> Dict[str, np.ndarray]:
+        rng = np.random.default_rng(seed)
+        collected = []
+        total = 0
+        batch_size = max(n_points * 12, 4096)
+
+        while total < n_points:
+            x = rng.random(batch_size)
+            y = 0.15 + 0.70 * rng.random(batch_size)
+            z = rng.choice([0.0, 1.0], size=batch_size)
+            t = rng.random(batch_size)
+            mask = self.is_inside_solid(x, y, z)
+            if np.any(mask):
+                pts = np.stack([x[mask], y[mask], z[mask], t[mask]], axis=1)
+                collected.append(pts)
+                total += pts.shape[0]
+
+        all_pts = np.concatenate(collected, axis=0)[:n_points]
+        return {
+            "x": all_pts[:, 0:1].astype(np.float32),
+            "y": all_pts[:, 1:2].astype(np.float32),
+            "z": all_pts[:, 2:3].astype(np.float32),
+            "t": all_pts[:, 3:4].astype(np.float32),
+        }
 
     def sample_training_batch(
         self,
@@ -232,14 +261,16 @@ class TurbineBladeGeometry:
         n_ic: int = 3000,
         device: str = "cpu",
         seed: int = 42,
+        n_neumann: int = 0,
     ) -> Dict[str, Dict[str, torch.Tensor]]:
-        """Generate all four PINN point sets directly as PyTorch tensors on the target device."""
         datasets = {
             "interior": self.sample_interior(n_interior, seed=seed),
             "outer_bc": self.sample_outer_surface(n_outer, seed=seed + 1),
             "cooling_bc": self.sample_cooling_channel(n_cooling, seed=seed + 2),
             "initial": self.sample_initial_condition(n_ic, seed=seed + 3),
         }
+        if n_neumann > 0:
+            datasets["neumann_bc"] = self.sample_span_neumann(n_neumann, seed=seed + 4)
         return {
             split: {
                 k: torch.tensor(v, dtype=torch.float32, device=device)
@@ -247,7 +278,6 @@ class TurbineBladeGeometry:
             }
             for split, arrays in datasets.items()
         }
-
     # ------------------------------------------------------------------
     # Structured 3D Surface Mesh (Ready for Three.js / PyVista Export)
     # ------------------------------------------------------------------

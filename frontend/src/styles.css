@@ -266,11 +266,15 @@ body,
 }
 
 .action-stack {
+  position: sticky;
+  bottom: -16px;
   margin-top: auto;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding-top: 4px;
+  padding: 12px 0 16px;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
 }
 
 .action-bar {
@@ -761,7 +765,7 @@ body,
     align-items: stretch;
   }
 
-  @container (max-width: 840px) {
+@container (max-width: 840px) {
   .overheat-banner {
     top: 56px;
     left: 16px;
@@ -805,6 +809,33 @@ body,
     z-index: 20;
     border-left: 1px solid var(--border-strong);
     background: var(--surface);
+  }
+}
+
+@media (max-width: 960px) {
+  .workbench,
+  .workbench.has-drawer {
+    grid-template-columns: 1fr;
+    grid-template-rows: 56vh 1fr;
+    height: auto;
+    min-height: 100vh;
+    overflow: auto;
+  }
+
+  .sidebar {
+    order: 2;
+    border-right: none;
+    border-top: 1px solid var(--border);
+  }
+
+  .viewport-stage {
+    order: 1;
+    height: 56vh;
+  }
+
+  .stage-bottom-bar {
+    flex-direction: column;
+    align-items: stretch;
   }
 }
 }

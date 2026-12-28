@@ -11,7 +11,7 @@ import torch.nn as nn
 from src.config import DEFAULT_CONFIG
 from src.geometry import TurbineBladeGeometry
 from src.model import AeroTwinPINN
-from src.pde_heat import compute_heat_residual
+from src.pde_heat import compute_heat_residual, compute_span_neumann_loss
 
 
 def set_seed(seed: int) -> None:
@@ -31,6 +31,7 @@ def compute_total_loss(
     model: AeroTwinPINN,
     batch: Dict[str, Dict[str, torch.Tensor]],
     weights: Dict[str, float],
+    pde_scale: float = 1.0,
 ) -> Dict[str, torch.Tensor]:
     interior = batch["interior"]
     pde_out = compute_heat_residual(
@@ -45,11 +46,18 @@ def compute_total_loss(
     loss_cooling = _bc_ic_loss(model, batch["cooling_bc"])
     loss_ic = _bc_ic_loss(model, batch["initial"])
 
+    if "neumann_bc" in batch and weights.get("neumann", 0.0) > 0.0:
+        nb = batch["neumann_bc"]
+        loss_neumann = compute_span_neumann_loss(model, nb["x"], nb["y"], nb["z"], nb["t"])
+    else:
+        loss_neumann = torch.zeros_like(loss_pde)
+
     total = (
-        weights["pde"] * loss_pde
+        (weights["pde"] * pde_scale) * loss_pde
         + weights["outer"] * loss_outer
         + weights["cooling"] * loss_cooling
         + weights["ic"] * loss_ic
+        + weights.get("neumann", 0.0) * loss_neumann
     )
     return {
         "total": total,
@@ -57,6 +65,7 @@ def compute_total_loss(
         "outer": loss_outer,
         "cooling": loss_cooling,
         "ic": loss_ic,
+        "neumann": loss_neumann,
     }
 
 
@@ -64,7 +73,12 @@ def train_forward_pinn(args: argparse.Namespace) -> None:
     set_seed(args.seed)
     device = "cuda" if torch.cuda.is_available() and not args.cpu else "cpu"
     use_fourier = not args.no_fourier
-    print(f"[AeroTwin] Training Forward 3D Heat PINN on device: {device} | fourier={use_fourier}")
+    bound_output = not args.no_bound_output
+    print(
+        f"[AeroTwin] Training Forward 3D Heat PINN on {device} | "
+        f"fourier={use_fourier} | y_scale={args.y_scale} | "
+        f"hard_ic_tau={args.hard_ic_tau} | bound_output={bound_output}"
+    )
     print(
         f"[AeroTwin] Inconel 718 alpha_physical={DEFAULT_CONFIG.alpha_physical:.3e} m^2/s "
         f"| alpha*={DEFAULT_CONFIG.alpha_star:.4f}"
@@ -82,6 +96,9 @@ def train_forward_pinn(args: argparse.Namespace) -> None:
         "fourier_features": args.fourier_features,
         "fourier_sigma_low": args.fourier_sigma_low,
         "fourier_sigma_high": args.fourier_sigma_high,
+        "y_scale": args.y_scale,
+        "hard_ic_tau": args.hard_ic_tau,
+        "bound_output": bound_output,
     }
     model = AeroTwinPINN(**model_kwargs).to(device)
 
@@ -90,6 +107,7 @@ def train_forward_pinn(args: argparse.Namespace) -> None:
         "outer": args.w_outer,
         "cooling": args.w_cooling,
         "ic": args.w_ic,
+        "neumann": args.w_neumann,
     }
 
     batch = geom.sample_training_batch(
@@ -99,6 +117,7 @@ def train_forward_pinn(args: argparse.Namespace) -> None:
         n_ic=args.n_ic,
         device=device,
         seed=args.seed,
+        n_neumann=args.n_neumann,
     )
 
     history: List[Dict[str, float]] = []
@@ -109,17 +128,23 @@ def train_forward_pinn(args: argparse.Namespace) -> None:
         optimizer, T_max=max(args.adam_epochs, 1), eta_min=args.lr * 0.05
     )
 
-    print(f"\n--- Stage 1: Adam ({args.adam_epochs} epochs) ---")
+    warmup_end = max(int(args.adam_epochs * args.pde_warmup_frac), 1)
+    print(f"\n--- Stage 1: Adam ({args.adam_epochs} epochs, PDE ramp 1->{warmup_end}) ---")
     for epoch in range(1, args.adam_epochs + 1):
         if args.resample_every > 0 and epoch > 1 and (epoch - 1) % args.resample_every == 0:
-            new_int = geom.sample_interior(args.n_interior, seed=args.seed + epoch)
-            batch["interior"] = {
-                k: torch.tensor(v, dtype=torch.float32, device=device)
-                for k, v in new_int.items()
-            }
+            batch = geom.sample_training_batch(
+                n_interior=args.n_interior,
+                n_outer=args.n_outer,
+                n_cooling=args.n_cooling,
+                n_ic=args.n_ic,
+                device=device,
+                seed=args.seed + epoch,
+                n_neumann=args.n_neumann,
+            )
 
+        pde_scale = min(1.0, 0.15 + 0.85 * (epoch / warmup_end))
         optimizer.zero_grad(set_to_none=True)
-        losses = compute_total_loss(model, batch, weights)
+        losses = compute_total_loss(model, batch, weights, pde_scale=pde_scale)
         losses["total"].backward()
         nn.utils.clip_grad_norm_(model.parameters(), max_norm=5.0)
         optimizer.step()
@@ -134,6 +159,7 @@ def train_forward_pinn(args: argparse.Namespace) -> None:
                 "outer": float(losses["outer"].item()),
                 "cooling": float(losses["cooling"].item()),
                 "ic": float(losses["ic"].item()),
+                "neumann": float(losses["neumann"].item()),
             }
             history.append(record)
             elapsed = time.perf_counter() - start_time
@@ -141,7 +167,7 @@ def train_forward_pinn(args: argparse.Namespace) -> None:
                 f"Adam [{epoch:4d}/{args.adam_epochs}] | "
                 f"Total: {record['total']:.5f} | PDE: {record['pde']:.5f} | "
                 f"Outer: {record['outer']:.5f} | Cool: {record['cooling']:.5f} | "
-                f"IC: {record['ic']:.5f} | {elapsed:.1f}s"
+                f"Neu: {record['neumann']:.5f} | {elapsed:.1f}s"
             )
 
     if args.lbfgs_steps > 0:
@@ -153,6 +179,7 @@ def train_forward_pinn(args: argparse.Namespace) -> None:
             n_ic=args.n_ic,
             device=device,
             seed=args.seed + 999,
+            n_neumann=args.n_neumann,
         )
 
         lbfgs = torch.optim.LBFGS(
@@ -169,7 +196,7 @@ def train_forward_pinn(args: argparse.Namespace) -> None:
 
         def closure() -> torch.Tensor:
             lbfgs.zero_grad(set_to_none=True)
-            losses = compute_total_loss(model, lbfgs_batch, weights)
+            losses = compute_total_loss(model, lbfgs_batch, weights, pde_scale=1.0)
             losses["total"].backward()
             state["evals"] += 1
             state["last_losses"] = {k: float(v.item()) for k, v in losses.items()}
@@ -182,7 +209,7 @@ def train_forward_pinn(args: argparse.Namespace) -> None:
                     f"L-BFGS [eval {state['evals']:4d}] | "
                     f"Total: {rec['total']:.6f} | PDE: {rec['pde']:.6f} | "
                     f"Outer: {rec['outer']:.6f} | Cool: {rec['cooling']:.6f} | "
-                    f"IC: {rec['ic']:.6f} | {elapsed:.1f}s"
+                    f"Neu: {rec['neumann']:.6f} | {elapsed:.1f}s"
                 )
             return losses["total"]
 
@@ -227,23 +254,28 @@ def train_forward_pinn(args: argparse.Namespace) -> None:
         )
 
     print(f"\n[AeroTwin] Training complete in {total_time:.1f}s")
-    print(f"[AeroTwin] Final PDE MSE: {final_metrics['pde']:.6f} | Total: {final_metrics['total']:.6f}")
+    print(
+        f"[AeroTwin] Final PDE MSE: {final_metrics['pde']:.6f} | "
+        f"Outer: {final_metrics['outer']:.6f} | Cool: {final_metrics['cooling']:.6f}"
+    )
     print(f"[AeroTwin] Saved checkpoint -> {ckpt_path}")
     print(f"[AeroTwin] Saved loss log   -> {log_path}")
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Train Forward 3D Heat Equation PINN for AeroTwin.")
-    parser.add_argument("--adam-epochs", type=int, default=1800)
-    parser.add_argument("--lbfgs-steps", type=int, default=400)
-    parser.add_argument("--lr", type=float, default=1.5e-3)
-    parser.add_argument("--resample-every", type=int, default=450)
+    parser.add_argument("--adam-epochs", type=int, default=2400)
+    parser.add_argument("--lbfgs-steps", type=int, default=500)
+    parser.add_argument("--lr", type=float, default=2.0e-3)
+    parser.add_argument("--resample-every", type=int, default=400)
     parser.add_argument("--log-every", type=int, default=300)
+    parser.add_argument("--pde-warmup-frac", type=float, default=0.35)
 
-    parser.add_argument("--n-interior", type=int, default=10000)
-    parser.add_argument("--n-outer", type=int, default=3000)
-    parser.add_argument("--n-cooling", type=int, default=2500)
-    parser.add_argument("--n-ic", type=int, default=2500)
+    parser.add_argument("--n-interior", type=int, default=14000)
+    parser.add_argument("--n-outer", type=int, default=6000)
+    parser.add_argument("--n-cooling", type=int, default=3000)
+    parser.add_argument("--n-ic", type=int, default=2000)
+    parser.add_argument("--n-neumann", type=int, default=2000)
 
     parser.add_argument("--hidden-layers", type=int, default=5)
     parser.add_argument("--hidden-units", type=int, default=128)
@@ -251,11 +283,15 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--fourier-features", type=int, default=64)
     parser.add_argument("--fourier-sigma-low", type=float, default=1.0)
     parser.add_argument("--fourier-sigma-high", type=float, default=2.5)
+    parser.add_argument("--y-scale", type=float, default=3.5)
+    parser.add_argument("--hard-ic-tau", type=float, default=0.08)
+    parser.add_argument("--no-bound-output", action="store_true")
 
-    parser.add_argument("--w-pde", type=float, default=5.0)
-    parser.add_argument("--w-outer", type=float, default=20.0)
-    parser.add_argument("--w-cooling", type=float, default=20.0)
-    parser.add_argument("--w-ic", type=float, default=15.0)
+    parser.add_argument("--w-pde", type=float, default=1.5)
+    parser.add_argument("--w-outer", type=float, default=50.0)
+    parser.add_argument("--w-cooling", type=float, default=50.0)
+    parser.add_argument("--w-ic", type=float, default=10.0)
+    parser.add_argument("--w-neumann", type=float, default=5.0)
 
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--cpu", action="store_true")

@@ -11,8 +11,8 @@ export function interpolateSensorSeries(values, timeStepsSec, targetTimeSec) {
     const t0 = timeStepsSec[i];
     const t1 = timeStepsSec[i + 1];
     if (targetTimeSec >= t0 && targetTimeSec <= t1) {
-    const span = Math.max(t1 - t0, 1e-6);
-    const alpha = (targetTimeSec - t0) / span;
+        const span = Math.max(t1 - t0, 1e-6);
+        const alpha = (targetTimeSec - t0) / span;
       return values[i] + (values[i + 1] - values[i]) * alpha;
     }
     }

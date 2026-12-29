@@ -723,48 +723,6 @@ body,
   color: var(--text-secondary);
 }
 
-@media (max-width: 1360px) {
-  .workbench.has-drawer {
-    grid-template-columns: 332px 1fr;
-  }
-
-  .inverse-drawer {
-    position: fixed;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    width: min(428px, 100vw);
-    z-index: 20;
-    background: var(--surface);
-  }
-}
-
-@media (max-width: 960px) {
-  .workbench,
-  .workbench.has-drawer {
-    grid-template-columns: 1fr;
-    grid-template-rows: 56vh 1fr;
-    height: auto;
-    min-height: 100vh;
-    overflow: auto;
-  }
-
-  .sidebar {
-    order: 2;
-    border-right: none;
-    border-top: 1px solid var(--border);
-  }
-
-  .viewport-stage {
-    order: 1;
-    height: 56vh;
-  }
-
-  .stage-bottom-bar {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
 @container (max-width: 840px) {
   .overheat-banner {
     top: 56px;
@@ -790,12 +748,17 @@ body,
 }
 
 @media (max-width: 1360px) {
+  .workbench {
+    grid-template-columns: 300px 1fr;
+  }
+
   .workbench.has-drawer {
     grid-template-columns: 300px 1fr 380px;
   }
 }
 
 @media (max-width: 1040px) {
+  .workbench,
   .workbench.has-drawer {
     grid-template-columns: 300px 1fr;
   }
@@ -837,5 +800,4 @@ body,
     flex-direction: column;
     align-items: stretch;
   }
-}
 }

@@ -1,4 +1,4 @@
-import argparse
+﻿import argparse
 import json
 import time
 from pathlib import Path
@@ -265,13 +265,13 @@ def train_forward_pinn(args: argparse.Namespace) -> None:
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Train Forward 3D Heat Equation PINN for AeroTwin.")
     parser.add_argument("--adam-epochs", type=int, default=2400)
-    parser.add_argument("--lbfgs-steps", type=int, default=500)
+    parser.add_argument("--lbfgs-steps", type=int, default=250)
     parser.add_argument("--lr", type=float, default=2.0e-3)
     parser.add_argument("--resample-every", type=int, default=400)
     parser.add_argument("--log-every", type=int, default=300)
     parser.add_argument("--pde-warmup-frac", type=float, default=0.35)
 
-    parser.add_argument("--n-interior", type=int, default=14000)
+    parser.add_argument("--n-interior", type=int, default=20000)
     parser.add_argument("--n-outer", type=int, default=6000)
     parser.add_argument("--n-cooling", type=int, default=3000)
     parser.add_argument("--n-ic", type=int, default=2000)
@@ -282,12 +282,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--no-fourier", action="store_true")
     parser.add_argument("--fourier-features", type=int, default=64)
     parser.add_argument("--fourier-sigma-low", type=float, default=1.0)
-    parser.add_argument("--fourier-sigma-high", type=float, default=2.5)
-    parser.add_argument("--y-scale", type=float, default=3.5)
+    parser.add_argument("--fourier-sigma-high", type=float, default=2.0)
+    parser.add_argument("--y-scale", type=float, default=3.0)
     parser.add_argument("--hard-ic-tau", type=float, default=0.08)
     parser.add_argument("--no-bound-output", action="store_true")
 
-    parser.add_argument("--w-pde", type=float, default=1.5)
+    parser.add_argument("--w-pde", type=float, default=2.5)
     parser.add_argument("--w-outer", type=float, default=50.0)
     parser.add_argument("--w-cooling", type=float, default=50.0)
     parser.add_argument("--w-ic", type=float, default=10.0)

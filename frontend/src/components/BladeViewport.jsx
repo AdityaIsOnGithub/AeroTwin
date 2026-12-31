@@ -298,21 +298,35 @@ export default function BladeViewport({
     };
   }, [meshData, sensorData]);
 
-  useEffect(() => {
+useEffect(() => {
     const geometry = geometryRef.current;
     if (!geometry || !meshData || !frameData) return;
 
-    const colors = buildFieldVertexColors(
-      inspectMode,
-      frameData,
-      meshData,
-      globalRanges,
-      highlightOverheat
-    );
-    geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-    geometry.attributes.color.needsUpdate = true;
+    const existingAttr = geometry.getAttribute("color");
+    if (
+      existingAttr &&
+      existingAttr.array.length === frameData.temp_k.length * 3
+    ) {
+      buildFieldVertexColors(
+        inspectMode,
+        frameData,
+        meshData,
+        globalRanges,
+        highlightOverheat,
+        existingAttr.array
+      );
+      existingAttr.needsUpdate = true;
+    } else {
+      const colors = buildFieldVertexColors(
+        inspectMode,
+        frameData,
+        meshData,
+        globalRanges,
+        highlightOverheat
+      );
+      geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+    }
   }, [meshData, frameData, globalRanges, inspectMode, highlightOverheat]);
-
   useEffect(() => {
     const mat = materialRef.current;
     if (!mat) return;

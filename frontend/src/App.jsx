@@ -10,9 +10,9 @@ function formatScaleTicks(mode, meshData, globalRanges) {
   const [minVal, maxVal] = getModeBounds(mode, meshData, globalRanges);
   if (mode === "temperature") {
     return [
-      `${Math.round(minVal)} K`,
+      `${Math.round(minVal).toLocaleString()} K`,
       `${meshData.physics.overheat_threshold_k.toLocaleString()} K limit`,
-      `${Math.round(maxVal)} K`,
+      `${Math.round(maxVal).toLocaleString()} K`,
     ];
   }
   if (mode === "gradient") {
@@ -22,7 +22,14 @@ function formatScaleTicks(mode, meshData, globalRanges) {
       `${Math.round(maxVal / 1000).toLocaleString()}k K/m`,
     ];
   }
-  return ["0.00", (maxVal / 2).toFixed(2), maxVal.toFixed(2)];
+  const isClipped =
+    globalRanges?.abs_residual_p95 &&
+    globalRanges?.abs_residual?.[1] > globalRanges.abs_residual_p95;
+  return [
+    "0.00",
+    (maxVal / 2).toFixed(2),
+    `${maxVal.toFixed(2)}${isClipped ? "+" : ""}`,
+  ];
 }
 
 async function fetchOptionalJson(url) {
@@ -202,10 +209,13 @@ export default function App() {
             ))}
           </div>
           <p className="mode-desc">{activeModeMeta.description}</p>
-          <label className="check-row">
+          <label
+            className={`check-row ${inspectMode !== "temperature" ? "is-disabled" : ""}`}
+          >
             <input
               type="checkbox"
-              checked={highlightOverheat}
+              checked={highlightOverheat && inspectMode === "temperature"}
+              disabled={inspectMode !== "temperature"}
               onChange={(e) => setHighlightOverheat(e.target.checked)}
             />
             <span>Highlight overheat zone (&gt; 1,100 K)</span>
@@ -216,6 +226,9 @@ export default function App() {
           <section className="panel">
             <div className="panel-head">
               <h2>Virtual thermocouples</h2>
+              <p className="mode-desc">
+              Analytical 3D PDE inverse benchmark (independent IC).
+            </p>
               <span className="mono-tag">
                 {sensorData.metadata.n_sensors} pins
               </span>
@@ -389,25 +402,29 @@ export default function App() {
           />
         )}
 
-        <div className="viewport-hint">
-          Drag to orbit · Scroll to zoom · Right-drag to pan
-          {showSensors ? " · Click probe to inspect" : ""}
+        <div className="viewport-hud-top">
+          <div className="viewport-hud-left">
+            <div className="viewport-hint">
+              Drag to orbit · Scroll to zoom · Right-drag to pan
+              {showSensors ? " · Click probe to inspect" : ""}
+            </div>
+
+            {showSensors && hoveredSensor && hoveredReadout && (
+              <div className="sensor-hover-chip">
+                <span className="mono-inline">{hoveredSensor.id}</span>
+                <span>{hoveredReadout.noisyK.toFixed(1)} K</span>
+              </div>
+            )}
+          </div>
+
+          {overheatActive && meshData && (
+            <div className="overheat-banner">
+              Overheat alert: {currentFrame.stats.overheat_pct.toFixed(1)}% of
+              blade skin exceeds{" "}
+              {meshData.physics.overheat_threshold_k.toLocaleString()} K
+            </div>
+          )}
         </div>
-
-        {showSensors && hoveredSensor && hoveredReadout && (
-          <div className="sensor-hover-chip">
-            <span className="mono-inline">{hoveredSensor.id}</span>
-            <span>{hoveredReadout.noisyK.toFixed(1)} K</span>
-          </div>
-        )}
-
-        {overheatActive && meshData && (
-          <div className="overheat-banner">
-            Overheat alert: {currentFrame.stats.overheat_pct.toFixed(1)}% of
-            blade skin exceeds{" "}
-            {meshData.physics.overheat_threshold_k.toLocaleString()} K
-          </div>
-        )}
 
         <div className="stage-bottom-bar">
           {meshData && framesData && (

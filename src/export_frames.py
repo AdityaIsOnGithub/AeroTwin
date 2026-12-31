@@ -45,16 +45,17 @@ def export_webgl_assets(args: argparse.Namespace) -> None:
     global_temp_max = float("-inf")
     global_grad_max = 0.0
     global_res_max = 0.0
+    all_abs_res: List[np.ndarray] = []
 
     for frame_idx, t_val in enumerate(t_star_grid):
         t_v = torch.full((n_verts, 1), float(t_val), dtype=torch.float32, device=device)
 
-        # Autograd required to compute dT/dt, spatial gradient norm, and Laplacian residual
         out = compute_heat_residual(model, x_v, y_v, z_v, t_v)
 
         t_star_np = out["T_star"].detach().cpu().numpy().ravel()
         grad_star_np = out["grad_norm_star"].detach().cpu().numpy().ravel()
         abs_res_np = out["residual"].detach().abs().cpu().numpy().ravel()
+        all_abs_res.append(abs_res_np)
 
         temp_k = DEFAULT_CONFIG.to_physical_temp(t_star_np)
         grad_k_per_m = DEFAULT_CONFIG.to_physical_grad_norm(grad_star_np)
@@ -116,6 +117,8 @@ def export_webgl_assets(args: argparse.Namespace) -> None:
         "faces": faces.tolist(),
     }
 
+    global_res_p95 = float(np.percentile(np.concatenate(all_abs_res), 95))
+
     frames_payload = {
         "checkpoint": str(ckpt_path),
         "device": device,
@@ -126,6 +129,7 @@ def export_webgl_assets(args: argparse.Namespace) -> None:
             "temp_k": [round(global_temp_min, 1), round(global_temp_max, 1)],
             "grad_k_per_m": [0.0, round(global_grad_max, 1)],
             "abs_residual": [0.0, round(global_res_max, 4)],
+            "abs_residual_p95": round(global_res_p95, 4),
         },
         "frames": frames,
     }

@@ -79,7 +79,10 @@ export function getModeBounds(mode, meshData, globalRanges) {
     const maxGrad = Math.max(globalRanges?.grad_k_per_m?.[1] || 1, 1);
     return [0, maxGrad];
   }
-  const maxRes = Math.max(globalRanges?.abs_residual?.[1] || 0.25, 0.05);
+  const maxRes = Math.max(
+    globalRanges?.abs_residual_p95 || globalRanges?.abs_residual?.[1] || 0.25,
+    0.05
+  );
   return [0, maxRes];
 }
 
@@ -88,11 +91,13 @@ export function buildFieldVertexColors(
   frameData,
   meshData,
   globalRanges,
-  highlightOverheat
+  highlightOverheat,
+  target = null
 ) {
   const stops = RAMPS[mode] || RAMPS.temperature;
   const [minVal, maxVal] = getModeBounds(mode, meshData, globalRanges);
   const threshold = meshData.physics.overheat_threshold_k;
+  const applyOverheat = Boolean(highlightOverheat && mode === "temperature");
 
   const values =
     mode === "gradient"
@@ -101,11 +106,14 @@ export function buildFieldVertexColors(
         ? frameData.abs_residual
         : frameData.temp_k;
 
-  const colors = new Float32Array(values.length * 3);
+  const neededLen = values.length * 3;
+  const colors =
+    target && target.length === neededLen
+      ? target
+      : new Float32Array(neededLen);
 
   for (let i = 0; i < values.length; i += 1) {
-    const isOverheat =
-      highlightOverheat && frameData.temp_k[i] > threshold;
+    const isOverheat = applyOverheat && frameData.temp_k[i] > threshold;
 
     if (isOverheat) {
       colors[i * 3] = 0.96;
@@ -113,7 +121,7 @@ export function buildFieldVertexColors(
       colors[i * 3 + 2] = 0.18;
     } else {
       const [r, g, b] = sampleRamp(stops, values[i], minVal, maxVal);
-      const dim = highlightOverheat ? 0.52 : 1.0;
+      const dim = applyOverheat ? 0.52 : 1.0;
       colors[i * 3] = r * dim;
       colors[i * 3 + 1] = g * dim;
       colors[i * 3 + 2] = b * dim;

@@ -7,8 +7,8 @@ const RAMPS = {
     [1.0, 0.98, 0.89, 0.62],
   ],
   gradient: [
-    [0.0, 0.11, 0.16, 0.24],
-    [0.35, 0.22, 0.39, 0.52],
+    [0.0, 0.16, 0.23, 0.34],
+    [0.35, 0.24, 0.42, 0.56],
     [0.7, 0.85, 0.47, 0.21],
     [1.0, 0.98, 0.91, 0.72],
   ],
@@ -35,7 +35,7 @@ export const INSPECT_MODES = [
     title: "Spatial thermal gradient (K/m)",
     description: "Autograd ||grad T|| proxy indicating localized thermal stress.",
     cssGradient:
-      "linear-gradient(90deg, #1c293d 0%, #386385 35%, #d97736 70%, #fae8b8 100%)",
+      "linear-gradient(90deg, #293b57 0%, #3d6b8f 35%, #d97736 70%, #fae8b8 100%)",
   },
   {
     id: "residual",
@@ -113,19 +113,13 @@ export function buildFieldVertexColors(
       : new Float32Array(neededLen);
 
   for (let i = 0; i < values.length; i += 1) {
+    const [r, g, b] = sampleRamp(stops, values[i], minVal, maxVal);
     const isOverheat = applyOverheat && frameData.temp_k[i] > threshold;
+    const dim = applyOverheat && !isOverheat ? 0.36 : 1.0;
 
-    if (isOverheat) {
-      colors[i * 3] = 0.96;
-      colors[i * 3 + 1] = 0.28;
-      colors[i * 3 + 2] = 0.18;
-    } else {
-      const [r, g, b] = sampleRamp(stops, values[i], minVal, maxVal);
-      const dim = applyOverheat ? 0.52 : 1.0;
-      colors[i * 3] = r * dim;
-      colors[i * 3 + 1] = g * dim;
-      colors[i * 3 + 2] = b * dim;
-    }
+    colors[i * 3] = r * dim;
+    colors[i * 3 + 1] = g * dim;
+    colors[i * 3 + 2] = b * dim;
   }
   return colors;
 }

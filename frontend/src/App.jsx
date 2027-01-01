@@ -226,13 +226,13 @@ export default function App() {
           <section className="panel">
             <div className="panel-head">
               <h2>Virtual thermocouples</h2>
-              <p className="mode-desc">
-              Analytical 3D PDE inverse benchmark (independent IC).
-            </p>
               <span className="mono-tag">
                 {sensorData.metadata.n_sensors} pins
               </span>
             </div>
+            <p className="mode-desc">
+              Analytical 3D PDE inverse benchmark (independent IC).
+            </p>
             <label className="check-row check-row-top">
               <input
                 type="checkbox"
@@ -338,7 +338,8 @@ export default function App() {
               <div className="metric-row">
                 <dt>Boundary window</dt>
                 <dd>
-                  {meshData.physics.t_cool_k}–{meshData.physics.t_gas_k} K
+                  {meshData.physics.t_cool_k.toLocaleString()}–
+                  {meshData.physics.t_gas_k.toLocaleString()} K
                 </dd>
               </div>
               <div className="metric-row">

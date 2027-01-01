@@ -1,4 +1,4 @@
-# AeroTwin — 3D Gas-Turbine Blade Thermal Digital Twin (PINN)
+﻿# AeroTwin — 3D Gas-Turbine Blade Thermal Digital Twin (PINN)
 
 **Live 3D Workbench:** https://aero-twin-ten.vercel.app/
 
@@ -137,6 +137,9 @@ AeroTwin/
 │   ├── physics_audit.py       # 16,000-point unseen residual & Kelvin boundary auditor
 │   ├── fdm_baseline.py        # Vectorized 3D explicit Finite-Difference ground-truth solver
 │   ├── pinn_vs_fdm_audit.py   # 735k-point volumetric PINN vs. 3D FDM accuracy & speedup audit
+│   ├── sensors.py             # 64-pin solid-wall virtual thermocouple generator
+│   ├── train_inverse.py       # Joint inverse thermal diffusivity discovery trainer
+│   ├── inverse_audit.py       # Bidirectional init & ±10 K noise robustness auditor
 │   └── export_frames.py       # Three.js JSON exporter (mesh + 21-frame fields + P95 bounds)
 ├── tests/
 │   ├── test_pinn_baseline.py  # Forward PINN, geometry, analytical PDE & v4 hard-IC tests
@@ -159,7 +162,7 @@ AeroTwin/
 ### 1. Clone & Python Environment Setup (Python 3.11 + CUDA)
 
 ```bash
-git clone [https://github.com/AdityaIsOnGithub/AeroTwin.git](https://github.com/AdityaIsOnGithub/AeroTwin.git)
+git clone https://github.com/AdityaIsOnGithub/AeroTwin.git
 cd AeroTwin
 python -m venv .venv
 ```
@@ -179,7 +182,7 @@ source .venv/bin/activate
 Install CUDA PyTorch and Python dependencies:
 
 ```bash
-pip install torch --index-url [https://download.pytorch.org/whl/cu124](https://download.pytorch.org/whl/cu124)
+pip install torch --index-url https://download.pytorch.org/whl/cu124
 pip install -r requirements.txt
 ```
 

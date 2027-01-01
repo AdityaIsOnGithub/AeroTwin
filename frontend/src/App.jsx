@@ -45,6 +45,8 @@ export default function App() {
   const [inverseLowLog, setInverseLowLog] = useState(null);
   const [inverseHighLog, setInverseHighLog] = useState(null);
   const [noiseSweep, setNoiseSweep] = useState(null);
+  const [fdmAuditV4, setFdmAuditV4] = useState(null);
+  const [fdmAuditV31, setFdmAuditV31] = useState(null);
   const [error, setError] = useState("");
   const [inspectMode, setInspectMode] = useState("temperature");
   const [highlightOverheat, setHighlightOverheat] = useState(false);
@@ -54,6 +56,7 @@ export default function App() {
   const [selectedSensorId, setSelectedSensorId] = useState(null);
   const [hoveredSensorId, setHoveredSensorId] = useState(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerTab, setDrawerTab] = useState("benchmarks");
   const [resetSignal, setResetSignal] = useState(0);
   const [frameIndex, setFrameIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -86,7 +89,9 @@ export default function App() {
       fetchOptionalJson("/data/inverse_discovery.json"),
       fetchOptionalJson("/data/inverse_discovery_high_init.json"),
       fetchOptionalJson("/data/inverse_noise_sweep.json"),
-    ]).then(([sensorsRes, lowRes, highRes, sweepRes]) => {
+      fetchOptionalJson("/data/pinn_vs_fdm_audit.json"),
+      fetchOptionalJson("/data/pinn_vs_fdm_audit_v3_1.json"),
+    ]).then(([sensorsRes, lowRes, highRes, sweepRes, fdmV4Res, fdmV31Res]) => {
       if (!active) return;
       if (sensorsRes.status === "fulfilled" && sensorsRes.value) {
         setSensorData(sensorsRes.value);
@@ -102,6 +107,12 @@ export default function App() {
       }
       if (sweepRes.status === "fulfilled" && sweepRes.value) {
         setNoiseSweep(sweepRes.value);
+      }
+      if (fdmV4Res.status === "fulfilled" && fdmV4Res.value) {
+        setFdmAuditV4(fdmV4Res.value);
+      }
+      if (fdmV31Res.status === "fulfilled" && fdmV31Res.value) {
+        setFdmAuditV31(fdmV31Res.value);
       }
     });
 
@@ -157,6 +168,7 @@ export default function App() {
 
   const handleSelectSensor = (sensorId) => {
     setSelectedSensorId(sensorId);
+    setDrawerTab("inverse");
     setDrawerOpen(true);
   };
 
@@ -164,7 +176,7 @@ export default function App() {
     currentFrame && currentFrame.stats.overheat_pct > 0
   );
 
-  const inverseAvailable = Boolean(sensorData || inverseLowLog);
+  const inverseAvailable = Boolean(sensorData || inverseLowLog || fdmAuditV4);
 
   return (
     <div className={`workbench ${drawerOpen ? "has-drawer" : ""}`}>
@@ -359,7 +371,7 @@ export default function App() {
               className={`btn-secondary btn-full ${drawerOpen ? "is-active" : ""}`}
               onClick={() => setDrawerOpen((o) => !o)}
             >
-              {drawerOpen ? "Hide inverse analytics" : "Inverse analytics"}
+              {drawerOpen ? "Hide analytics" : "Analytics & benchmarks"}
             </button>
           )}
           <div className="action-bar">
@@ -499,12 +511,16 @@ export default function App() {
       <InverseDrawer
         isOpen={drawerOpen}
         onClose={() => setDrawerOpen(false)}
+        activeTab={drawerTab}
+        onTabChange={setDrawerTab}
         lowLog={inverseLowLog}
         highLog={inverseHighLog}
         sweepData={noiseSweep}
         sensorData={sensorData}
         selectedSensor={selectedSensor}
         activeTimeSec={activeTimeSec}
+        fdmAuditV4={fdmAuditV4}
+        fdmAuditV31={fdmAuditV31}
       />
     </div>
   );

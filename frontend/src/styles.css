@@ -560,6 +560,16 @@ body,
   gap: 8px;
 }
 
+.drawer-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
 .drawer-metric-cell {
   display: flex;
   flex-direction: column;
@@ -675,6 +685,12 @@ body,
   border: 1px solid rgba(74, 158, 120, 0.5);
 }
 
+.swatch-ref {
+  background: transparent;
+  border-top: 2px dashed var(--text-primary);
+  height: 0;
+}
+
 .hover-strip {
   margin-top: 8px;
   padding-top: 8px;
@@ -711,6 +727,10 @@ body,
   font-weight: 500;
   color: var(--text-secondary);
   border-top: none;
+}
+
+.audit-table td.good-value {
+  color: var(--sage);
 }
 
 .chart-note {
